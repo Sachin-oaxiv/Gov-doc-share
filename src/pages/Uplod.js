@@ -8,7 +8,7 @@ import "./upload.css";
 
 const Upload = ()=>{
     const [loadingUpload, setLoadingUpload ] = useState(false)
-    const [loadingFiles , setLoadingFiles] = useState(false)
+    const [, setLoadingFiles] = useState(false)
     const [file,setFile] = useState(null)
     const [files,setFiles] = useState([])
     const [userId,setUserId]= useState(null)
