@@ -1,6 +1,8 @@
 import React from 'react'
 import { supabase } from '../supabaseClient';
 import { useState,useEffect } from 'react';
+import { useNavigate } from 'react-router-dom'
+import "./login.css";
 
 const Logins = ()=>{
 
@@ -8,10 +10,11 @@ const [email,setEmail] = useState('');
 const [password, setPassword] = useState('');
 const [islogin,setislogin]=useState(true);
 const [loginuser,setloginuser]= useState(null);
+const navigate = useNavigate();
 
 
 const handleSubmit = async(e)=>{
-    e.preventDefault()                // this cade helps to prevent refresh  from whole page
+    e.preventDefault()                // this code helps to prevent refresh  from whole page
 if(islogin){
     // this is for login
     const {data, error}= await supabase.auth.signInWithPassword({
@@ -24,6 +27,9 @@ if(error){
 }else{
     alert("Login successfull..")
     console.log(data)
+    setloginuser(data.user);
+    navigate('/upload')
+    
 }
 // this code is for signup
 }else{
@@ -31,7 +37,7 @@ const {data,error}= supabase.auth.signUp({email,password})
 if(error){
     alert(error.message)
 }else{
-    alert("you successfully created an account")
+    alert("Check your Email for confirmation")
     console.log(data)
 }
 }
@@ -50,47 +56,47 @@ const handleLogout = async()=>{
 };
 
     return(  
-        <div style={{textAlign:'center',marginTop:'50px'}}>
+       <div className="login-container">
+  {loginuser ? (
+    <div className="login-box">
+      <h1>Welcome, {loginuser.email}</h1>
+      <button className="login-button" onClick={handleLogout}>Logout</button>
+    </div>
+  ) : (
+    <div className="login-box">
+      <h2>{islogin ? 'Login' : 'Signup'}</h2>
 
-           {loginuser ?(
-            <>
-            <h1>Welcome,{loginuser.email}</h1>
-            <button onClick={handleLogout}> Logout</button>
-            </>
-        ):(
-            <>       
-            <h2>{islogin ? 'login' : 'signup'}</h2>
-            
- <form onSubmit={handleSubmit}>
+      <form onSubmit={handleSubmit}>
+        <input
+          type="email"
+          className="login-input"
+          placeholder="Enter your email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+        <input
+          type="password"
+          className="login-input"
+          placeholder="Enter your password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+        <button type="submit" className="login-button">
+          {islogin ? 'Login' : 'Sign Up'}
+        </button>
+      </form>
 
-            <input type="email" 
-            placeholder='Enter your mail' 
-            value={email}
-            onChange={(e)=> setEmail(e.target.value)}
-            />
-            <br /><br />
+      <button
+        type="button"
+        className="login-link"
+        onClick={() => setislogin(!islogin)}
+      >
+        {islogin ? 'Register my account!' : 'Login to my account'}
+      </button>
+    </div>
+  )}
+</div>
 
-            <input type="password"
-            placeholder='Enter your password'
-            value={password}
-            onChange={(e)=> setPassword(e.target.value)}
-            />
-            <br /><br />
-
-            <button type='submit'>{islogin ? 'Login':'Signin'}</button>
-</form>
-           <button type='button'
-            onClick={()=> setislogin(!islogin)}
-            style={{ marginTop: '20px' }}
-            >
-                {islogin ? 'Regiser my account!':'Login to my account' }
-            </button>
-            
-        </>
-    
-    )}
-      
-        </div>
     )
 }
 

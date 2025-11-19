@@ -2,11 +2,14 @@ import React,{useState} from "react";
 import { supabase } from "../supabaseClient";
 import { useEffect } from "react";
 import { useCallback } from "react";
+import { toast } from "react-toastify";
+import "./upload.css";
 
 
 const Upload = ()=>{
+    const [loadingUpload, setLoadingUpload ] = useState(false)
+    const [loadingFiles , setLoadingFiles] = useState(false)
     const [file,setFile] = useState(null)
-    const [message,setMessage] = useState('')
     const [files,setFiles] = useState([])
     const [userId,setUserId]= useState(null)
 
@@ -15,7 +18,7 @@ const Upload = ()=>{
             const {data:{user}} = await supabase.auth.getUser()
 
             if(!user){
-                setMessage("⚠️ Please log in to upload documents.");
+                toast.error("⚠️ Please log in to upload documents.");
                 return
             }
             setUserId(user.id);
@@ -27,6 +30,7 @@ const Upload = ()=>{
 
  const fetchFiles = useCallback(async ()=>{
             if(!userId) return;
+            setLoadingFiles(true)
             console.log("Current userId:", userId);
             const {data,error} = await supabase.storage
             .from('documents')
@@ -35,12 +39,14 @@ const Upload = ()=>{
         })
          if(error){
             console.log('Error fetching files',error)
+            toast.error("❌ Error fetching files");
             setFiles([])
         }else{
             const filteredFiles = data.filter(file => file.name !== '.emptyFolderPlaceholder')
             console.log('Fetched files',filteredFiles)
             setFiles(filteredFiles)
         }
+        setLoadingFiles(false)
         },[userId]);
 useEffect(()=>{
     if(userId){    
@@ -51,9 +57,10 @@ useEffect(()=>{
 const handleUpload = async () =>{
 
         if(!file || !userId){
-            setMessage("⚠️ Please select a file & make sure you're logged in.")
+            toast.warn("⚠️ Please select a file & make sure you're logged in.")
             return
         }
+        setLoadingUpload(true)
         const filepath = `${userId}/${file.name}`;
         const {data,error} = await supabase.storage
         .from('documents')
@@ -61,21 +68,19 @@ const handleUpload = async () =>{
 
         if(error){
             console.log("Upload error",error);
-            setMessage("❌ Upload failed:", error);
+            toast.error(`❌ Upload failed: ${error.message}`);
         }else{
             console.log('Upload successfully',data);
-            setMessage('✅ file uploaded successfully');
+            toast.success('✅ file uploaded successfully');
             setFile(null);
-            await fetchFiles();
-
-            
+            await fetchFiles();   
         }
-        
+       setLoadingUpload(false) 
     }
 const getSignedUrl = async (fileName)=>{
     const {data,error} = await supabase.storage
     .from('documents')
-    .createSignedUrl(`${userId}/${fileName}`,60)
+    .createSignedUrl(`${userId}/${fileName}`,300)
 
     if(error){
         console.error('❌ Error generating signed URL',error)
@@ -95,6 +100,7 @@ const handleDownload = async (fileName) =>{
 
     if(error){
         console.error("❌ Download error:",error.message)
+        toast.error("❌ Download failed.");
         return;
     }
 
@@ -106,6 +112,7 @@ const handleDownload = async (fileName) =>{
     a.click();
     document.body.removeChild(a)
     URL.revokeObjectURL(url)
+    toast.success("⬇️ Download complete.");
     
 }
 const handleDelete = async (fileName)=>{
@@ -115,57 +122,72 @@ const handleDelete = async (fileName)=>{
 
     if(error){
         console.log('Delete error',error.message)
-        setMessage("❌ Failed to delete file.")
+        toast.error("❌ Failed to delete file.")
     }
     else{
         console.log('File deleted successfully')
-        setMessage("🗑️ File deleted successfully.")
+        toast.success("🗑️ File deleted successfully.")
         await fetchFiles();
     }
 }
-    return(
-        
-        <div style={{textAlign:"center",marginTop:"40px"}}>
 
-            <h2>Upload your Document</h2>
-            <input type="file" onChange={(e)=> setFile(e.target.files[0])} />
-            <br /> <br />
-            <button onClick={handleUpload}>Upload</button>
-            <p>{message}</p>
-            <h3>📁 Uploaded files</h3>
-            <ul  style={{ listStyleType: "none", paddingLeft: 0 }}>
-               {files.length > 0 ? (
-                files.map((file)=>(
-                    <li key={file.name}>
-                        📄 {file.name} &nbsp;
-                        <button
-                        onClick={ () =>{handlepreview(file.name)}}
-                        >
-                             🔍 Preview
-                        </button>
-                     
-                     &nbsp;|&nbsp;
+const handleShare = async (fileName) =>{
+     const signedUrl = await getSignedUrl(fileName)
 
-                        <button
-                        onClick={()=>{handleDownload(file.name)}}
-                        >
-                           ⬇️ Download
-                        </button>
-                    &nbsp;|&nbsp;
-                    <button onClick={() => {handleDelete(file.name)}}>
-                        🗑️ Delete
-                    </button>
-                    </li>
-                ))
-            ):(
-                    <li>There is no file is found</li>
-                
-                )}
-            </ul>
+     if(!signedUrl){
+        toast.error("❌ Failed to create share link.")
+        return 
+     }     
 
-        </div>
+navigator.clipboard.writeText(signedUrl)
+.then(()=>{
+    toast.success("🔗 Share link copied to clipboard!")
+})
+.catch(()=>{
+    toast.error(" link generated. copy manually" + signedUrl )
+})
+console.log("share link",signedUrl)
+};
+return (
+  <div className="upload-container">
+    <h2>Upload your Document</h2>
+    <input
+      type="file"
+      className="upload-input"
+      onChange={(e) => setFile(e.target.files[0])}
+    />
+    <button
+      className="upload-button"
+      onClick={handleUpload}
+      disabled={loadingUpload}
+    >
+      {loadingUpload ? "Uploading..." : "Upload"}
+    </button>
 
-    
-    )
-}
+    <h3>📁 Uploaded Files</h3>
+
+    <div className="file-grid">
+      {files.length > 0 ? (
+        files.map((file) => (
+          <div
+            key={file.name}
+            className="file-card"
+          >
+            <p className="file-name">📄 {file.name}</p>
+            <div className="file-actions">
+              <button className="action-button" onClick={() => handlepreview(file.name)}>🔍 Preview</button>
+              <button className="action-button" onClick={() => handleDownload(file.name)}>⬇️ Download</button>
+              <button className="action-button" onClick={() => handleDelete(file.name)}>🗑️ Delete</button>
+              <button className="action-button" onClick={() => handleShare(file.name)}>🔗 Share</button>
+            </div>
+          </div>
+        ))
+      ) : (
+        <p>No files found</p>
+      )}
+    </div>
+  </div>
+);
+
+};
 export default Upload;
